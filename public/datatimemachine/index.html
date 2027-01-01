@@ -1,18 +1,234 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101725"><title>Data Time Machine | GS Lee Lab</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23173731%22/%3E%3Cpath d=%22M16 4L28 16 16 28 4 16Z%22 fill=%22%2362e3bd%22/%3E%3C/svg%3E"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="https://gsleelab.com/" aria-label="GS Lee Lab 홈"><span class="logo">◈</span><span>GS LEE LAB<small>DATA ENGINEERING</small></span></a><a class="repo" href="https://github.com/Geun-Sik/DataTimeMachine">GitHub ↗</a></header>
-<main><section class="intro"><div><p class="eyebrow"><i></i> LAKEHOUSE / TIME TRAVEL</p><h1>Data Time Machine<span>.</span></h1><p>과거의 데이터 상태를 그대로 조회하고 비교하는 데이터 버전 관리 실험실</p></div><div class="engine"><span>ENGINE</span><strong>Apache Iceberg</strong><small id="versions">실제 실행 결과 로딩 중</small></div></section>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101725"><title>Data Time Machine | GS Lee Lab</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23173731%22/%3E%3Cpath d=%22M16 4L28 16 16 28 4 16Z%22 fill=%22%2362e3bd%22/%3E%3C/svg%3E"><link rel="stylesheet" href="style.css"><style id="gs-lab-theme">
+/* GS Lee Lab — GIS workbench */
+body.lab {
+ --bg:#0d0d0d;--card:#141414;--panel:#141414;--line:#303030;--edge:#303030;--border:#303030;
+ --ink:#fff;--text:#fff;--off:#d6d6da;--muted:#b4b4ba;--mint:#00d4aa;--a:#00d4aa;--stage:#101719;
+ --pad:20px;--mono:Consolas,"SFMono-Regular",monospace;
+ color-scheme:dark;margin:0;background:var(--bg);color:var(--text);
+ font:14px/1.65 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere;
+}
+.lab .lab-nav,.lab main,.lab .lab-intro,.lab main.wrap {
+ box-sizing:border-box;width:100%;max-width:1800px;margin:0 auto;padding-inline:var(--pad);
+}
+.lab .lab-nav {
+ display:flex;align-items:center;gap:16px;min-height:57px;padding-block:6px;
+ border-bottom:1px solid var(--line);background:#0d0d0d;
+}
+.lab .lab-nav a,.lab .lab-product {display:inline-flex;align-items:center;text-decoration:none;min-height:44px}
+.lab .lab-nav .lab-home {gap:10px;color:white;font:700 22px Arial,sans-serif;letter-spacing:-.04em;white-space:nowrap}
+.lab-home:before{content:"";width:22px;height:22px;background:var(--mint);clip-path:polygon(0 28%,50% 0,100% 28%,50% 56%,0 28%,0 48%,50% 76%,100% 48%,100% 72%,50% 100%,0 72%)}
+.lab .lab-product {color:var(--mint);font:600 16px var(--mono);white-space:nowrap}
+.lab .lab-nav .lab-menu,.lab .lab-util {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lab .lab-nav .lab-menu {margin-left:auto}
+.lab .lab-menu a,.lab .lab-util a{font:500 14px/1.5 "Noto Sans KR","Malgun Gothic",sans-serif;color:#f2f2f2;padding:0 12px;border:1px solid #404040;text-decoration:none}
+.lab .lab-menu a:first-child {color:var(--mint);border-color:#315049}
+.lab .lab-nav a:hover {color:#00d4aa;background:#182e2a}
+.lab .lab-util:empty{display:none}
+.lab .lab-util :is(.badge,.pill){font-size:13px;border-radius:3px;letter-spacing:0}
+.lab .lab-util select{min-width:148px}
+.lab .lab-intro, .lab .intro, .lab .hero {padding:0;margin:0;gap:16px;align-items:center}
+.lab .lab-intro {padding:20px var(--pad) 0;display:flex;justify-content:space-between}
+.lab .lab-intro>.hero{width:100%}
+.lab main,.lab main.wrap{padding-block:20px 32px}
+.lab main>.intro,.lab main>.hero{margin:0 0 20px}
+.lab .intro h1,.lab .hero h1,.lab .lab-intro h1{
+ font:700 clamp(24px,2.2vw,36px)/1.35 "Noto Sans KR","Malgun Gothic",sans-serif;
+ color:#fff;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance
+}
+.lab h1 :is(span,em){color:var(--mint);font-style:normal}
+.lab .intro p:not(.eyebrow),.lab .hero p:not(.eyebrow),.lab .lab-intro p{font-size:15px;line-height:1.65;margin:0;color:#bfc0c5;letter-spacing:0}
+.lab :is(.intro,.hero,.lab-intro) .eyebrow{display:none}
+.lab .hero-note,.lab .engine,.lab .date {letter-spacing:0;font-size:13px}
+.lab .engine,.lab .date{padding:0 0 0 16px;border:0;border-left:2px solid #34524b;border-radius:0;background:none}
+.lab :is(.metrics,.stats,.facts,.cards,.kpis){
+ display:grid;gap:1px;border:1px solid var(--line);background:var(--line);border-radius:0;
+ padding:0;margin:0 0 16px;overflow:visible;box-shadow:none
+}
+.lab :is(.metrics,.stats,.facts,.cards,.kpis)>:is(article,div,.metric,.card){
+ padding:14px 18px;border:0;border-radius:0;background:#141414;box-shadow:none;min-width:0
+}
+.lab :is(.metrics,.stats,.facts,.cards,.kpis)>:is(article,div,.metric,.card)>:is(label,span,small){
+ font-family:inherit;color:var(--muted);font-size:13px;font-weight:400;line-height:1.5;letter-spacing:0;text-transform:none
+}
+.lab :is(.metrics,.stats,.facts,.cards,.kpis)>:is(article,div,.metric,.card)>strong{
+ display:block;font-family:var(--mono),"Noto Sans KR",sans-serif;font-size:clamp(22px,2vw,32px);letter-spacing:0;font-weight:600;line-height:1.25;margin:6px 0 4px;overflow-wrap:anywhere
+}
+.lab :is(.metrics,.stats,.facts,.cards,.kpis)>:first-child>strong{color:var(--mint)}
+.lab :is(.panel,.mapCard,.box,.window,.map-card,.ranking,.method,.pipeline,.side>.detail,.sidebar>.detail,.permit){
+ background:#141414;border:1px solid var(--line);border-radius:0;box-shadow:none;min-width:0
+}
+.lab :is(.panel,.box,.map-card,.ranking,.side>.detail,.sidebar>.detail,.method){padding:18px}
+.lab :is(.explore,.workspace,.grid,.dashboard,.lower,.side,.sidebar,.explore aside,.workspace aside){gap:12px}
+.lab :is(.mapHead,.panel-head,.panelHead,.section-head,.toolbar,.pt){gap:12px;align-items:center;flex-wrap:wrap}
+.lab :is(.mapHead,.panel-head,.panelHead,.section-head,.pt) h2,.lab .panel h2,.lab .box h2,.lab .ranking h2{
+ font:600 18px/1.5 "Noto Sans KR","Malgun Gothic",sans-serif;letter-spacing:-.01em;color:#f6f6f6;margin:0
+}
+.lab :is(.panel-head,.panelHead,.section-head,.pt,.toolbar,.mapHead) .eyebrow,.lab .panel .eyebrow,.lab .box .eyebrow{
+ font:500 12px/1.5 var(--mono);letter-spacing:0;color:var(--mint);margin-bottom:4px
+}
+.lab :is(.panel-head,.panelHead,.section-head,.mapHead,.toolbar,.pt,.controls,.scope,.segment,.tabs,.replay,.switch,.filters,.seg,.map-controls,.selectors,.selects,.segments,.lab-util,.tools) :is(button,select,.upload),
+.lab select,.lab button.action,.lab .upload,.lab .drill-button,.lab #search,.lab #fixture{
+ background:#1b1b1b;color:white;border:1px solid #48484b;border-radius:4px;min-height:44px;height:auto;
+ max-width:100%;font:500 14px/1.4 "Noto Sans KR","Malgun Gothic",sans-serif;padding:8px 12px;letter-spacing:0;box-shadow:none
+}
+.lab :is(.seg,.toggle,.segments,.switch,.segment,.tabs,.scope,.filters,.map-controls,.replay){gap:4px;background:none;border:0;border-radius:0}
+.lab :is(.panelHead,.panel-head,.controls,.toolbar,.segment,.tabs,.scope,.switch,.seg,.segments) button:is(.active,.on,[aria-pressed="true"],[aria-current="location"]),
+.lab button:is(#play,.action,.drill-button),.lab .toggle button.on{
+ background:#00d4aa;color:#061510;border-color:#00d4aa;font-weight:700
+}
+.lab :is(button,select):disabled{opacity:.6}
+.lab :focus-visible{outline:3px solid #88f8df;outline-offset:2px}
+.lab button:not(:disabled):hover{outline:1px solid #00d4aa;outline-offset:-1px}
+.lab :is(.controls,.seg,.switch,.segment,.segments,.toolbar,.filters,.tabs,.replay){flex-wrap:wrap}
+.lab :is(.controls,.toolbar,.filters) label,.lab .control>label,.lab .control>span{color:#c4c5ca;font-size:13px}
+.lab :is(.controls,.toolbar,.filters,.tabs,.replay,.selects) select{max-width:100%}
+.lab :is(.mapframe,.stage,#map,.chart,.map-shell,.projected-grid,.map-loading-card){border-radius:0}
+.lab .stage,.lab .mapframe{background:#111b1d;border-color:#343e40}
+.lab .map-controls button{min-width:44px;min-height:44px}
+.lab .map-loading-card,.lab .maptag,.lab .map-caption,.lab .demo-note,.lab .notice,.lab .engine,
+.lab .pipeline article,.lab .flow span,.lab .step,.lab .audit,.lab .stat,.lab .meta>div,.lab .rollback>div,.lab .check{
+ border-color:#363c3b;background:#191d1c;border-radius:3px;box-shadow:none;color:#d0d6d5
+}
+.lab .demo-note,.lab .notice{font-size:14px;line-height:1.65;border-left:3px solid #00d4aa;padding:12px 16px;margin:0 0 16px}
+.lab .notice.warn,.lab .warn{color:#ffcb84;border-color:#99612e}
+.lab .snapshot,.lab .rank{border-radius:3px;background:#181818;border-color:#363636}
+.lab .snapshot.active,.lab .rank.chosen,.lab .row:hover{background:#182e2a;border-color:#00d4aa}
+.lab .leaflet-control-zoom a,.lab .maplibregl-ctrl-group button{width:44px;height:44px;line-height:44px}
+.lab .maplibregl-ctrl-group,.lab .leaflet-control-zoom{border-radius:3px}
+.lab .leaflet-control-attribution,.lab .maplibregl-ctrl-attrib{word-break:normal}
+.lab .legend,.lab .fine,.lab .muted,.lab .mapLegend,.lab .method p,.lab .foot,.lab #map-note,.lab #audit,.lab .steps small{font-size:13px;line-height:1.6}
+.lab .legend,.lab .mapLegend{flex-wrap:wrap}
+.lab :is(.method,.pipeline,.sources,.lineage,.provenance){margin-top:16px}
+.lab .method .sources{background:none}
+.lab .controls{gap:12px}
+.lab .lab-nav .lab-util .badge{color:#a0eadb;border-color:#315049;background:#14221e}
+.lab .map-controls{max-width:none}
+.lab .gaugeRing:before{background:#141414}
+.lab .wrap .demo-note+.hero{margin-top:0}
+.lab :is(.incident,.steps>div,.receipt,.pill,.badge,.status,.segment,.upload,.pipeline>div){border-radius:3px}
+.lab .incident{margin-bottom:12px}
+.lab footer{border-color:var(--line)}
+@media(max-width:1080px){
+ .lab .lab-nav{gap:10px;flex-wrap:wrap}
+ .lab :is(.hero,.intro,.lab-intro){align-items:flex-start;flex-wrap:wrap}
+ .lab :is(.hero,.intro,.lab-intro)>div{min-width:0}
+ .lab .lab-intro .status{margin:0}
+ .lab .lab-nav .lab-util{order:3}
+ .lab :is(.seg,.segment,.filters,.toolbar,.control,.selects,.switch){flex-wrap:wrap}
+}
+@media(max-width:800px){
+ body.lab{--pad:14px}
+ .lab .lab-nav{gap:4px 12px;padding-block:6px 10px}
+ .lab .lab-nav .lab-home{font-size:19px;gap:8px}
+ .lab-home:before{width:20px;height:20px}
+ .lab .lab-product{font-size:14px}
+ .lab .lab-nav .lab-menu{order:2;flex-basis:100%;margin:0}
+ .lab .lab-util{flex:1}
+ .lab .lab-menu a,.lab .lab-util a{font-size:13px;padding:0 10px}
+ .lab .lab-util select{flex:1}
+ .lab main,.lab main.wrap{padding-block:16px}
+ .lab .lab-intro{padding-top:16px}
+ .lab main>.intro,.lab main>.hero{margin-bottom:16px}
+ .lab .intro h1,.lab .hero h1,.lab .lab-intro h1{font-size:23px}
+ .lab .intro p:not(.eyebrow),.lab .hero p:not(.eyebrow),.lab .lab-intro p{font-size:14px}
+ .lab :is(.metrics,.cards,.stats,.kpis){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lab :is(.metrics,.stats,.facts,.cards,.kpis)>:is(article,div,.metric,.card){padding:12px}
+ .lab :is(.metrics,.stats,.facts,.cards,.kpis)>:is(article,div,.metric,.card)>strong{font-size:20px}
+ .lab :is(.metrics,.stats,.facts,.cards,.kpis)>:is(article,div,.metric,.card)>:is(label,span,small){font-size:12px}
+ .lab :is(.panel,.box,.map-card,.ranking,.side>.detail,.sidebar>.detail,.method){padding:12px}
+ .lab :is(.panel-head,.panelHead,.section-head,.toolbar,.pt,.mapHead){gap:8px}
+ .lab :is(.explore,.workspace,.grid,.dashboard,.lower){grid-template-columns:minmax(0,1fr)}
+ .lab :is(.grid,.workspace,.explore)>*{min-width:0}
+ .lab :is(.controls,.toolbar,.filters,.selectors,.selects,.segment,.replay,.tabs,.seg,.scope) select,.lab #search{font-size:16px;min-width:0}
+ .lab :is(.seg,.segments,.filters,.scope,.control,.toolbar,.switch,.segment,.replay,.controls,.tabs,.selects){max-width:100%;min-width:0}
+ .lab .controls label{min-width:0;flex:1 1 135px}
+ .lab .hero-note{display:none}
+ .lab .map-controls button{padding:0}
+ .lab .intro h1 br{display:none}
+ .lab .lab-intro .hero{flex-direction:column}
+ .lab .lab-intro h1 small{display:block;margin:4px 0 0;font-size:16px;letter-spacing:0}
+ .lab .date,.lab .engine{padding:0 0 0 12px}
+ .lab .segment,.lab .bar,.lab .tabs{flex-wrap:wrap}
+ .lab :is(.seg,.switch,.segments,.toggle) button{padding:7px 10px}
+}
+/* Compact mobile navigation and controls */
+.lab .lab-nav{justify-content:flex-start}
+.lab .lab-util .badge{padding:5px 10px;border:1px solid #32514b}
+.lab :is(.ranking button,.rank,.rankRow,.timeline button,.snapshot,.row[role=button],#play){min-height:44px}
+.lab .map-controls button{min-width:44px;padding:0}
+.lab .incident{background:#271b1e;border-color:#6a393d}
+.lab .incident[data-kind=ok]{background:#15231e;border-color:#295947}
+.lab .incident[data-kind=hold]{background:#2a2419;border-color:#705530}
+.lab .incident .status{background:transparent}
+.lab .pipe span,.lab .receipt,.lab .delta,.lab .steps>div,.lab .rollback,.lab .badge:not(.lab-util .badge){background:#1b1e20;border-radius:3px}
+.lab .pipe span,.lab .steps>div,.lab .receipt{border-color:#393e3f}
+.lab .timeline button{border-radius:3px}
+.lab :is(.status,.pill,.badge,.maptag,.map-caption,.detailFoot,.sourceGrid small,.pipeline p,.sources p,.snapshot small,.mapHead small,#mapHint){font-size:13px;line-height:1.55}
+.lab .lab-intro :is(.pill,.status){white-space:normal}
+.lab-energypulse .lab-intro .status{color:#e3e6e8;background:#202324;border-color:#454849}
+.lab-energypulse #dataStatus{border-left-color:#888c90}
+.lab-energypulse #dataStatus.warn{border-left-color:#ffbf69}
+.lab .toolbar .control{padding:0}
+.lab .rank:hover,.lab .ranking button:hover{background:#1a2926}
+.lab .rank.chosen{background:#182e2a}
+.lab .controls :is(button,select){min-width:44px}
+.lab .map-controls{gap:5px}
+.lab .lab-util .mode{width:auto}
+
+@media(max-width:800px){
+ .lab .lab-nav .lab-menu{flex:0 0 auto}
+ .lab .lab-nav .lab-util{flex:0 1 auto;margin-left:auto}
+ .lab .lab-nav .lab-product{flex:1;min-width:calc(100% - 173px)}
+ .lab .lab-nav .lab-menu a,.lab .lab-util a{padding:0 9px}
+ .lab .lab-nav .lab-util select{font-size:13px;width:145px;min-width:0}
+ .lab .lab-util .badge,.lab .lab-util .pill{padding:4px 6px;font-size:12px}
+ .lab .status,.lab .pill{font-size:13px}
+ .lab .lab-intro>.hero{gap:10px}
+ .lab .hero p:not(.eyebrow),.lab .intro p:not(.eyebrow){line-height:1.6}
+ .lab .lab-intro h1,.lab .hero h1,.lab .intro h1{font-size:22px}
+ .lab .seg,.lab .switch,.lab .replay,.lab .controls,.lab .toolbar,.lab .mapHead,.lab .segment{row-gap:8px}
+ .lab .filters label{min-width:0}
+ .lab-citylens .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .lab-citylens .filters label:first-child{grid-column:1/-1}
+ .lab-citylens .filters select{width:100%;max-width:none}
+ .lab-realestatehub .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+ .lab-realestatehub .filters select{width:100%;min-width:0;padding-inline:6px}
+ .lab-realestatehub #fresh{font-size:17px}
+ .lab .timeline input{min-width:80px}
+ .lab .maptag,.lab .map-caption{font-size:12px}
+ .lab .rankRow,.lab .rank,.lab .ranking button{font-size:13px}
+ .lab-trafficflow .panel-head #route{width:100%;min-width:0}
+ .lab-koreapopulationatlas .toolbar{gap:10px}
+ .lab-koreapopulationatlas .toolbar .view{margin-left:0}
+ .lab-koreapopulationatlas .toolbar select{font-size:14px}
+ .lab .tabs span{overflow-wrap:anywhere;white-space:normal}
+}
+@media(max-width:360px){
+ .lab .lab-nav .lab-product{font-size:13px}
+ .lab .lab-nav .lab-menu{gap:4px}
+ .lab .lab-nav .lab-util select{width:126px;font-size:12px;padding-inline:4px}
+}
+
+
+</style>
+</head>
+<body class="lab lab-datatimemachine">
+<div class="lab-nav" role="banner"><a class="lab-home" href="https://gsleelab.com/?focus=datatimemachine" aria-label="GS Lee Lab 프로젝트 목록">GS Lee Lab</a><span class="lab-product">Data Time Machine</span><div class="lab-menu"><a href="https://gsleelab.com/?project=datatimemachine">프로젝트 상세</a><a href="https://github.com/Geun-Sik/DataTimeMachine" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div><div class="lab-util"></div></div>
+
+<main><section class="intro"><div><p class="eyebrow"><i></i> LAKEHOUSE / TIME TRAVEL</p><h1>데이터 시점 조회 및 버전 비교</h1><p>과거의 데이터 상태를 그대로 조회하고 비교하는 데이터 버전 관리 실험실</p></div><div class="engine"><span>ENGINE</span><strong>Apache Iceberg</strong><small id="versions">실제 실행 결과 로딩 중</small></div></section>
 <div class="notice">공공데이터 공식 원본으로 재구성한 역사적 스냅샷입니다. 자료 기준일과 실제 Iceberg 커밋 시각을 구분합니다. 공개 페이지는 검증된 읽기 전용 결과이며 운영 데이터를 변경하지 않습니다.</div>
 <section class="tabs" aria-label="데이터셋"><button id="population" aria-pressed="true">인구 · 행정구역</button><button id="electricity" aria-pressed="false">전력 · 5분 실측</button><span id="source"></span></section>
 <section class="metrics" id="metrics" aria-live="polite"></section>
-<section class="workspace"><aside class="panel"><div class="pt"><h2>Snapshot history</h2><span id="historyCount" class="badge"></span></div><p class="muted">Iceberg 실제 체크포인트 ID · 중간 삭제 커밋은 생략</p><div id="timeline"></div></aside>
-<section class="panel compare"><div class="pt"><h2>Time travel</h2><span class="badge green">READ ONLY</span></div><p class="muted">스냅샷 선택 후 과거 상태를 비교합니다.</p>
+<section class="workspace"><aside class="panel"><div class="pt"><h2>스냅샷 이력</h2><span id="historyCount" class="badge"></span></div><p class="muted">Iceberg 실제 체크포인트 ID · 중간 삭제 커밋은 생략</p><div id="timeline"></div></aside>
+<section class="panel compare"><div class="pt"><h2>시점 비교</h2><span class="badge green">READ ONLY</span></div><p class="muted">스냅샷 선택 후 과거 상태를 비교합니다.</p>
 <div class="selectors"><label>기준 스냅샷 A<select id="base"></select></label><span class="arrow">→</span><label>비교 스냅샷 B<select id="target"></select></label></div>
 <div id="metadata" class="meta"></div><div id="delta" class="delta"></div><div id="chart" class="chart" aria-label="스냅샷 비교 차트"></div>
 <div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><div id="foot" class="muted foot"></div>
 </section></section>
-<section class="lower"><article class="panel"><div class="pt"><h2>Rollback lab</h2><span class="badge green">VERIFIED</span></div><p>별도 Iceberg 샌드박스에서 실제 롤백 후 최신 스냅샷이 계속 조회되는지 검증했습니다.</p><div id="rollbackEvidence" class="rollback"></div><button id="simulate" class="action">선택한 A 스냅샷으로 복원 미리보기</button><p id="simulation" class="muted" aria-live="polite">미리보기는 브라우저의 표시 상태만 변경합니다.</p></article>
-<article class="panel"><div class="pt"><h2>Data quality / lineage</h2><span class="badge green">VALIDATED</span></div><div id="checks" class="checks"></div><div class="flow"><span>MOIS / KPX CSV</span><b>→</b><span>PyArrow</span><b>→</b><span>Iceberg / Parquet</span><b>→</b><span>DuckDB</span><b>→</b><span>Read-only export</span></div><p class="muted">SQLite 로컬 카탈로그 · 원본 SHA-256 · 중복 검사 · 스냅샷별 스캔 · DuckDB 집계</p></article></section>
-<section class="panel provenance"><h2>Source receipts</h2><p class="muted">원본 출처 및 재현 가능한 해시. API 키에 의존하지 않는 역사적 데이터입니다.</p><div id="receipts"></div></section>
+<section class="lower"><article class="panel"><div class="pt"><h2>롤백 검증</h2><span class="badge green">VERIFIED</span></div><p>별도 Iceberg 샌드박스에서 실제 롤백 후 최신 스냅샷이 계속 조회되는지 검증했습니다.</p><div id="rollbackEvidence" class="rollback"></div><button id="simulate" class="action">선택한 A 스냅샷으로 복원 미리보기</button><p id="simulation" class="muted" aria-live="polite">미리보기는 브라우저의 표시 상태만 변경합니다.</p></article>
+<article class="panel"><div class="pt"><h2>데이터 품질과 처리 이력</h2><span class="badge green">VALIDATED</span></div><div id="checks" class="checks"></div><div class="flow"><span>MOIS / KPX CSV</span><b>→</b><span>PyArrow</span><b>→</b><span>Iceberg / Parquet</span><b>→</b><span>DuckDB</span><b>→</b><span>Read-only export</span></div><p class="muted">SQLite 로컬 카탈로그 · 원본 SHA-256 · 중복 검사 · 스냅샷별 스캔 · DuckDB 집계</p></article></section>
+<section class="panel provenance"><h2>원천 자료 기록</h2><p class="muted">원본 출처 및 재현 가능한 해시. API 키에 의존하지 않는 역사적 데이터입니다.</p><div id="receipts"></div></section>
 <footer><span>Data Time Machine © GS Lee Lab</span><span>Apache Iceberg · PyArrow · DuckDB / Local SQL catalog</span></footer>
 </main><script src="app.js" defer></script></body></html>
