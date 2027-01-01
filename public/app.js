@@ -7,6 +7,34 @@ if(document.body.classList.contains('gis')){
  const query = $('#query'), rail = $('.bench aside'), menu = all('[data-key]');
  const panels = all('.project'), filters = all('[data-filter]');
  let active = 'trafficflow', filter = 'all';
+ const params = new URLSearchParams(location.search);
+ const detail = panels.find(panel=>panel.id===params.get('project'));
+ const focused = panels.find(panel=>panel.id===params.get('focus'));
+ if(detail || focused) active=(detail || focused).id;
+ if(detail){
+   document.body.classList.add('reading');
+   document.title=$('h2',detail).textContent+' · GS Lee Lab';
+   $('link[rel=canonical]').href='https://gsleelab.com/?project='+detail.id;
+   $('meta[name=description]').content=$('.desc',detail).textContent;
+   $('#lead h1').textContent=$('h2',detail).textContent;
+   $('#lead').prepend($('.return-link',detail));
+   $('.tools').hidden=true;
+   rail.hidden=true;
+   $('.detail-link',detail).hidden=true;
+   $('.study',detail).hidden=false;
+   query.value='';
+ }else{
+   // Remember the list state when returning through browser history.
+   const state=history.state;
+   if(state && state.gis && panels.some(p=>p.id===state.gis)){
+     active=state.gis;filter=state.filter;query.value=state.search;
+   }
+   all('.detail-link').forEach(link=>link.addEventListener('click',()=>{
+     history.replaceState({gis:active,filter,search:query.value},'');
+   }));
+ }
+
+
  const pressed = (el, value) => el.setAttribute('aria-pressed',String(value));
  function centerSelection(){
    const selected = $('[aria-pressed=true]',rail);
@@ -39,17 +67,93 @@ if(document.body.classList.contains('gis')){
    all('[data-mode]',panel).forEach(b=>pressed(b,b.dataset.mode===(diagram?'diagram':'photo')));
    zoom(panel,0);
  }
- function zoom(panel,delta){
-   const pan = $('.pan',panel), surface = $('.surface',panel);
-   const factor = delta ? Math.max(1,Math.min(3,Number(surface.dataset.scale || 1)+delta*.5)) : 1;
-   surface.dataset.scale = factor;
-   surface.style.width = factor*100+'%';
-   $('[data-zoom="0"]',panel).textContent = factor*100+'%';
-   $('[data-zoom="-1"]',panel).disabled = factor===1;
-   $('[data-zoom="1"]',panel).disabled = factor===3;
-   pan.scrollLeft = (pan.scrollWidth-pan.clientWidth)/2;
-   pan.scrollTop = factor===1 ? 0 : (pan.scrollHeight-pan.clientHeight)/2;
+ // Zoom the preview around the midpoint of the gesture. Leave normal page scrolling at 1x.
+ function installViewer(panel){
+   const pan=$('.pan',panel), surface=$('.surface',panel), bar=$('.zoom',panel);
+   let scale=1, x=0, y=0, start, lastTap, down, drag;
+   const distance=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+   const clamp=(v,limit)=>Math.max(-limit,Math.min(limit,v));
+   function paint(){
+     const w=pan.clientWidth,h=pan.clientHeight;
+     x=clamp(x,w*(scale-1)/2);
+     y=clamp(y,h*(scale-1)/2);
+     surface.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')';
+     pan.classList.toggle('magnified',scale>1);
+     $('[data-zoom="0"]',bar).textContent=Math.round(scale*100)+'%';
+     all('[data-zoom="-1"]',panel).forEach(b=>b.disabled=scale<=1);
+     all('[data-zoom="1"]',panel).forEach(b=>b.disabled=scale>=5);
+   }
+   function point(a,b=a){
+     const rect=pan.getBoundingClientRect();
+     return {x:(a.clientX+b.clientX)/2-rect.x-rect.width/2,
+             y:(a.clientY+b.clientY)/2-rect.y-rect.height/2};
+   }
+   function set(next,origin={x:0,y:0},target=origin,base={x,y,scale}){
+     scale=Math.max(1,Math.min(5,next));
+     x=target.x+(base.x-origin.x)*scale/base.scale;
+     y=target.y+(base.y-origin.y)*scale/base.scale;
+     paint();
+   }
+   const toggle=p=>set(scale>1?1:2.5,p);
+   function restart(touches){
+     const [a,b]=touches;
+     start=a?{x,y,scale,center:point(a,b),span:b?Math.max(1,distance(a,b)):0}:null;
+   }
+   pan.addEventListener('touchstart',e=>{
+     restart(e.touches);
+     if(e.touches.length>1){down=lastTap=null;if(e.cancelable)e.preventDefault()}
+     else down={time:performance.now(),at:e.touches[0]};
+   },{passive:false});
+   pan.addEventListener('touchmove',e=>{
+     const [a,b]=e.touches;
+     if(!start||!a)return;
+     if(down&&distance(a,down.at)>8)down=null;
+     if(!b&&scale===1)return;
+     if(e.cancelable)e.preventDefault();
+     if(b&&!start.span)restart(e.touches);
+     const next=b?start.scale*distance(a,b)/start.span:scale;
+     set(next,start.center,point(a,b),start);
+   },{passive:false});
+   pan.addEventListener('touchend',e=>{
+     const now=performance.now(),a=e.changedTouches[0];
+     if(down && !e.touches.length && now-down.time<300 && distance(down.at,a)<8){
+       if(lastTap&&now-lastTap.time<350&&distance(lastTap.at,a)<32){
+         if(e.cancelable)e.preventDefault();
+         toggle(point(a));lastTap=null;
+       }else lastTap={at:a,time:now};
+     }
+     down=null;
+     restart(e.touches);
+   },{passive:false});
+   pan.addEventListener('touchcancel',()=>{down=start=lastTap=null});
+   pan.addEventListener('dblclick',e=>{if(!e.sourceCapabilities?.firesTouchEvents)toggle(point(e))});
+   pan.addEventListener('pointerdown',e=>{
+     if(e.pointerType==='touch'||scale===1||e.button!==0)return;
+     pan.setPointerCapture(e.pointerId);
+     drag={x:x-e.clientX,y:y-e.clientY};
+   });
+   pan.addEventListener('pointermove',e=>{
+     if(!drag||!pan.hasPointerCapture(e.pointerId))return;
+     x=drag.x+e.clientX;y=drag.y+e.clientY;paint();
+   });
+   pan.addEventListener('lostpointercapture',()=>{drag=null});
+   pan.addEventListener('keydown',e=>{
+     if(e.ctrlKey||e.metaKey||e.altKey)return;
+     if(['+','=','-','0'].includes(e.key))set(e.key==='0'?1:scale+(e.key==='-'?-.5:.5));
+     else if(scale>1&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+       x+=e.key==='ArrowLeft'?48:e.key==='ArrowRight'?-48:0;
+       y+=e.key==='ArrowUp'?48:e.key==='ArrowDown'?-48:0;paint();
+     }else return;
+     e.preventDefault();
+   });
+   new ResizeObserver(paint).observe(pan);
+   paint();
+   return delta=>set(delta?scale+delta*.5:1);
  }
+ const viewers=new Map(panels.map(panel=>[panel,installViewer(panel)]));
+ function zoom(panel,delta){viewers.get(panel)(delta)}
+
+
  all('.surface img').forEach(img=>{
    const fallback = () => {
      const panel = img.closest('.project');
@@ -63,7 +167,7 @@ if(document.body.classList.contains('gis')){
  query.addEventListener('input',render);
  window.addEventListener('resize',centerSelection);
  document.addEventListener('keydown',event=>{
-   if(event.key==='/' && event.target!==query && !event.ctrlKey && !event.altKey && !event.metaKey){
+   if(!detail && event.key==='/' && event.target!==query && !event.ctrlKey && !event.altKey && !event.metaKey){
      event.preventDefault();
      query.focus();
    }
